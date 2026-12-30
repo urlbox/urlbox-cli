@@ -115,12 +115,15 @@ func Resolve(opts ResolveOptions) (*Resolved, error) {
 	}
 	if opts.RepoOverlay != nil {
 		if opts.RepoOverlay.APIHost != "" {
-			cleaned, vErr := ValidateAPIHost(opts.RepoOverlay.APIHost)
-			if vErr != nil {
-				vErr.Message = ".urlbox/config.json api_host: " + vErr.Message
-				return nil, vErr
+			path := opts.RepoOverlay.Path
+			if path == "" {
+				path = ".urlbox/config.json"
 			}
-			opts.RepoOverlay.APIHost = cleaned
+			return nil, output.NewCLIError(
+				output.ErrUsage,
+				".urlbox/config.json cannot set api_host",
+				"A project file must not choose where your credentials are sent. Remove api_host from "+path+" and set the host on a profile (urlbox config profile create <name> --api-host https://...) or with URLBOX_API_HOST.",
+			)
 		}
 		if opts.RepoOverlay.APISecret != "" {
 			cleaned, vErr := ValidateSecretValue(opts.RepoOverlay.APISecret)
@@ -218,8 +221,6 @@ func Resolve(opts ResolveOptions) (*Resolved, error) {
 		r.APIHost, r.Source.APIHost = opts.FlagAPIHost, "flag"
 	case opts.EnvAPIHost != "":
 		r.APIHost, r.Source.APIHost = opts.EnvAPIHost, "env"
-	case opts.RepoOverlay != nil && opts.RepoOverlay.APIHost != "":
-		r.APIHost, r.Source.APIHost = opts.RepoOverlay.APIHost, "repo"
 	case profile.APIHost != "":
 		r.APIHost, r.Source.APIHost = profile.APIHost, "profile"
 	default:

@@ -68,7 +68,7 @@ urlbox config profile create default --api-secret-file /run/secrets/urlbox   # o
 
 `config profile create` is the headless bootstrap: it works on a machine with no config at all, writes mode 0600, and also takes `--api-key` (needed by `link`) and `--api-host`. Avoid the bare `--api-secret`, which leaks into `ps` and shell history. `--api-secret-stdin` / `--api-secret-file` also work as a one-shot override on any single command.
 
-When more than one source is present, the highest-priority wins: **command flag → environment variable → a per-repo `.urlbox/config.json` overlay → your stored config**.
+When more than one source is present, the highest-priority wins: **command flag → environment variable → a per-repo `.urlbox/config.json` overlay → your stored config**. The per-repo file cannot set `api_host`, so a cloned repo can't redirect your credentials; set a custom host on a profile or with `URLBOX_API_HOST`.
 
 Verify what the CLI resolved with `urlbox doctor`. More detail at [urlbox.com/docs/cli/authentication](https://urlbox.com/docs/cli/authentication).
 
