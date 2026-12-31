@@ -4,6 +4,13 @@ All notable changes to the `urlbox` CLI are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project follows [SemVer](https://semver.org/spec/v2.0.0.html).
 
+## v1.3.2 — 2026-12-31
+
+### Changed
+- `api_host` is no longer read from a repository's `.urlbox/config.json`.
+  Setting it there is now a usage error that says where to set it instead:
+  `URLBOX_API_HOST` or your profile.
+
 ## v1.3.1 — 2026-11-23
 
 ### Fixed
