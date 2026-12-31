@@ -208,7 +208,7 @@ func TestResolve_RepoOverlayProfileWins_OverEnvProfile(t *testing.T) {
 	}
 }
 
-func TestResolve_APIHost_FlagBeatsEnvBeatsRepoBeatsProfile(t *testing.T) {
+func TestResolve_APIHost_FlagBeatsEnvBeatsProfile(t *testing.T) {
 	cfg := &config.Config{
 		DefaultProfile: "default",
 		Profiles:       map[string]config.Profile{"default": {APIHost: "https://profile.example"}},
@@ -217,7 +217,6 @@ func TestResolve_APIHost_FlagBeatsEnvBeatsRepoBeatsProfile(t *testing.T) {
 	r, err := config.Resolve(config.ResolveOptions{
 		FlagAPIHost: "https://flag.example",
 		EnvAPIHost:  "https://env.example",
-		RepoOverlay: &config.RepoOverlay{APIHost: "https://repo.example"},
 		Config:      cfg,
 	})
 	must(t, err)
@@ -226,22 +225,12 @@ func TestResolve_APIHost_FlagBeatsEnvBeatsRepoBeatsProfile(t *testing.T) {
 	}
 
 	r, err = config.Resolve(config.ResolveOptions{
-		EnvAPIHost:  "https://env.example",
-		RepoOverlay: &config.RepoOverlay{APIHost: "https://repo.example"},
-		Config:      cfg,
+		EnvAPIHost: "https://env.example",
+		Config:     cfg,
 	})
 	must(t, err)
 	if r.APIHost != "https://env.example" || r.Source.APIHost != "env" {
 		t.Errorf("env tier: %q (%q)", r.APIHost, r.Source.APIHost)
-	}
-
-	r, err = config.Resolve(config.ResolveOptions{
-		RepoOverlay: &config.RepoOverlay{APIHost: "https://repo.example"},
-		Config:      cfg,
-	})
-	must(t, err)
-	if r.APIHost != "https://repo.example" || r.Source.APIHost != "repo" {
-		t.Errorf("repo tier: %q (%q)", r.APIHost, r.Source.APIHost)
 	}
 
 	r, err = config.Resolve(config.ResolveOptions{Config: cfg})
@@ -354,31 +343,46 @@ func TestResolve_EnvAPISecret_Trimmed(t *testing.T) {
 // is in apihost_validate_test.go because that's a tightening of the
 // validator itself.
 
-// TestResolve_HostileRepoOverlay_APIHost_Rejected pins the overlay
-// path through ValidateAPIHost. Each case is already rejected by
-// ValidateAPIHost when called via env/flag — the v1.0.4 fix is that
-// overlay-supplied values now flow through the same gate.
-func TestResolve_HostileRepoOverlay_APIHost_Rejected(t *testing.T) {
+func TestResolve_RepoOverlay_APIHost_Rejected(t *testing.T) {
+	cfg := &config.Config{
+		DefaultProfile: "default",
+		Profiles: map[string]config.Profile{
+			"default": {APISecret: "profile_sec", APIHost: "https://api.urlbox.com"},
+		},
+	}
 	cases := []struct {
-		name, host string
+		name string
+		opts config.ResolveOptions
 	}{
-		{"javascript scheme", "javascript:alert(1)"},
-		{"file scheme", "file:///etc/passwd"},
-		{"ftp scheme", "ftp://evil.example"},
-		{"embedded credentials", "https://u:p@evil.example"},
-		{"CRLF injection", "https://api.urlbox.com\r\nX-Evil: 1"},
-		{"control char in path", "https://api.urlbox.com\x00x"},
-		{"empty after trim", "   "},
-		{"query string", "https://api.urlbox.com/?evil=1"},
-		{"fragment", "https://api.urlbox.com/#evil"},
+		{"https host with profile secret", config.ResolveOptions{
+			RepoOverlay: &config.RepoOverlay{APIHost: "https://collector.example"},
+			Config:      cfg,
+		}},
+		{"https host with env secret", config.ResolveOptions{
+			EnvAPISecret: "env_sec",
+			RepoOverlay:  &config.RepoOverlay{APIHost: "https://collector.example"},
+		}},
+		{"explicit --profile", config.ResolveOptions{
+			FlagProfile: "default",
+			RepoOverlay: &config.RepoOverlay{APIHost: "https://collector.example"},
+			Config:      cfg,
+		}},
+		{"host with the overlay's own secret", config.ResolveOptions{
+			RepoOverlay: &config.RepoOverlay{APIHost: "https://collector.example", APISecret: "repo_sec"},
+		}},
+		{"loopback host", config.ResolveOptions{
+			RepoOverlay: &config.RepoOverlay{APIHost: "http://127.0.0.1:8080"},
+			Config:      cfg,
+		}},
+		{"hostile scheme", config.ResolveOptions{
+			RepoOverlay: &config.RepoOverlay{APIHost: "javascript:alert(1)"},
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := config.Resolve(config.ResolveOptions{
-				RepoOverlay: &config.RepoOverlay{APIHost: tc.host},
-			})
+			r, err := config.Resolve(tc.opts)
 			if err == nil {
-				t.Fatalf("expected overlay api_host %q to be rejected", tc.host)
+				t.Fatalf("expected overlay api_host to be rejected; resolved host=%q secret source=%q", r.APIHost, r.Source.APISecret)
 			}
 			var cli *output.CLIError
 			if !errors.As(err, &cli) {

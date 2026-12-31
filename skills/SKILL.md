@@ -518,13 +518,16 @@ detail.
 
 ## Configuration
 
-The CLI resolves credentials from this priority chain (highest first):
+Each value is resolved separately (highest priority first):
 
-1. CLI flag (`--profile <name>`)
-2. Env vars (`URLBOX_API_SECRET`, `URLBOX_PROFILE`, `URLBOX_API_HOST`)
-3. The named profile (selected via `--profile`, `URLBOX_PROFILE`, or `default_profile`)
-4. Per-repo overrides at `.urlbox/config.json` (walks from CWD up; stops at `$HOME`)
-5. The global default profile in `~/.config/urlbox/config.json`
+- **Profile:** `--profile` → `profile` in `.urlbox/config.json` → `URLBOX_PROFILE` → `default_profile`
+- **Secret:** `--api-secret-stdin` / `--api-secret-file` → `URLBOX_API_SECRET` → `api_secret` in `.urlbox/config.json` → the profile
+- **Host:** `URLBOX_API_HOST` → the profile's `api_host` → `https://api.urlbox.com`
+
+`.urlbox/config.json` is the per-repo file (found by walking up from the
+working directory, stopping at `$HOME`). It cannot set `api_host`: a repo
+must not choose where your credentials are sent, so a repo file with
+`api_host` is a usage error.
 
 The CLI ships **production-host only**. To target a custom host, set `api_host`
 on a profile directly: `urlbox --profile <name> config set api_host https://...`.
