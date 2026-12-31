@@ -59,7 +59,7 @@ jobs:
             extract: tar xzf
           - os: windows-latest
             asset: urlbox_*_windows_amd64.zip
-            extract: unzip -o
+            extract: 7z x -y
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
